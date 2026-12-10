@@ -100,9 +100,9 @@ public class PartidaDeXadrezTests
         Jogar(partida, "g1", "f3");
         Jogar(partida, "c8", "a6"); // bispo preto passa a atacar f1
         Jogar(partida, "g2", "g3");
-        Jogar(partida, "a7", "a5");
+        Jogar(partida, "h7", "h6");
         Jogar(partida, "f1", "g2");
-        Jogar(partida, "a5", "a4");
+        Jogar(partida, "h6", "h5");
 
         Assert.Throws<TabuleiroException>(() => Jogar(partida, "e1", "g1"));
         Assert.IsType<Rei>(partida.tab.peca(Pos("e1")));
