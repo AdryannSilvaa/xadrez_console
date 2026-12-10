@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using tabuleiro;
 using xadrez;
@@ -17,6 +17,9 @@ namespace xadrez_console {
                 if (partida.xeque) {
                     Console.WriteLine("XEQUE!");
                 }
+            }
+            else if (partida.empate) {
+                Console.WriteLine("EMPATE POR AFOGAMENTO!");
             }
             else {
                 Console.WriteLine("XEQUEMATE!");
@@ -47,17 +50,17 @@ namespace xadrez_console {
 
         public static void imprimirTabuleiro(Tabuleiro tab) {
 
-            for (int i=0; i<tab.linhas; i++) {
+            for (int i = 0; i < tab.linhas; i++) {
                 Console.Write(8 - i + " ");
-                for (int j=0; j<tab.colunas; j++) {
-                   imprimirPeca(tab.peca(i, j));
+                for (int j = 0; j < tab.colunas; j++) {
+                    imprimirPeca(tab.peca(i, j));
                 }
                 Console.WriteLine();
             }
             Console.WriteLine("  a b c d e f g h");
         }
 
-        public static void imprimirTabuleiro(Tabuleiro tab, bool[,] posicoePossiveis) {
+        public static void imprimirTabuleiro(Tabuleiro tab, bool[,] posicoesPossiveis) {
 
             ConsoleColor fundoOriginal = Console.BackgroundColor;
             ConsoleColor fundoAlterado = ConsoleColor.DarkGray;
@@ -65,7 +68,7 @@ namespace xadrez_console {
             for (int i = 0; i < tab.linhas; i++) {
                 Console.Write(8 - i + " ");
                 for (int j = 0; j < tab.colunas; j++) {
-                    if (posicoePossiveis[i, j]) {
+                    if (posicoesPossiveis[i, j]) {
                         Console.BackgroundColor = fundoAlterado;
                     }
                     else {
@@ -80,11 +83,22 @@ namespace xadrez_console {
             Console.BackgroundColor = fundoOriginal;
         }
 
+        /// <summary>
+        /// Lê uma posição no formato coluna+linha (ex.: e2).
+        /// CORREÇÃO: antes, uma entrada vazia, com uma letra só ou fora do tabuleiro
+        /// (ex.: "z9") gerava IndexOutOfRangeException/FormatException e fechava o jogo.
+        /// Agora a entrada é validada e aceita letras maiúsculas.
+        /// </summary>
         public static PosicaoXadrez lerPosicaoXadrez() {
-            string s = Console.ReadLine();
-            char coluna = s[0];
-            int linha = int.Parse(s[1] + "");
-            return new PosicaoXadrez(coluna, linha);
+            string s = (Console.ReadLine() ?? "").Trim().ToLower();
+            return converterPosicao(s);
+        }
+
+        public static PosicaoXadrez converterPosicao(string s) {
+            if (s == null || s.Length != 2 || s[0] < 'a' || s[0] > 'h' || s[1] < '1' || s[1] > '8') {
+                throw new TabuleiroException("Posição inválida! Use coluna (a-h) + linha (1-8), ex.: e2");
+            }
+            return new PosicaoXadrez(s[0], s[1] - '0');
         }
 
         public static void imprimirPeca(Peca peca) {
