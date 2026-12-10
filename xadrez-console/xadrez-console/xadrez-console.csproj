@@ -13,8 +13,4 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
   </PropertyGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="xadrez-console.Tests" />
-  </ItemGroup>
-
 </Project>
