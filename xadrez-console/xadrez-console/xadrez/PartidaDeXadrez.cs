@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using tabuleiro;
 
 namespace xadrez {
@@ -8,6 +9,7 @@ namespace xadrez {
         public int turno { get; private set; }
         public Cor jogadorAtual { get; private set; }
         public bool terminada { get; private set; }
+        public bool empate { get; private set; }
         private HashSet<Peca> pecas;
         private HashSet<Peca> capturadas;
         public bool xeque { get; private set; }
@@ -18,6 +20,7 @@ namespace xadrez {
             turno = 1;
             jogadorAtual = Cor.Branca;
             terminada = false;
+            empate = false;
             xeque = false;
             vulneravelEnPassant = null;
             pecas = new HashSet<Peca>();
@@ -99,7 +102,7 @@ namespace xadrez {
 
             // #jogadaespecial en passant
             if (p is Peao) {
-                if (origem.coluna != destino.coluna && pecaCapturada == vulneravelEnPassant) {
+                if (origem.coluna != destino.coluna && pecaCapturada != null && pecaCapturada == vulneravelEnPassant) {
                     Peca peao = tab.retirarPeca(destino);
                     Posicao posP;
                     if (p.cor == Cor.Branca) {
@@ -134,22 +137,9 @@ namespace xadrez {
                 }
             }
 
-            if (estaEmXeque(adversaria(jogadorAtual))) {
-                xeque = true;
-            }
-            else {
-                xeque = false;
-            }
-
-            if (testeXequemate(adversaria(jogadorAtual))) {
-                terminada = true;
-            }
-            else {
-                turno++;
-                mudaJogador();
-            }
-
             // #jogadaespecial en passant
+            // CORREÇÃO: precisa ser atualizado ANTES de testar xeque-mate/afogamento,
+            // senão a captura en passant do adversário não é considerada como defesa.
             if (p is Peao && (destino.linha == origem.linha - 2 || destino.linha == origem.linha + 2)) {
                 vulneravelEnPassant = p;
             }
@@ -157,9 +147,26 @@ namespace xadrez {
                 vulneravelEnPassant = null;
             }
 
+            xeque = estaEmXeque(adversaria(jogadorAtual));
+
+            if (xeque && !temMovimentoLegal(adversaria(jogadorAtual))) {
+                // xeque-mate: o jogador atual venceu
+                terminada = true;
+            }
+            else if (!xeque && !temMovimentoLegal(adversaria(jogadorAtual))) {
+                // CORREÇÃO: afogamento (stalemate) é empate. Antes o jogo ficava travado,
+                // pois o jogador da vez não tinha nenhuma jogada possível.
+                terminada = true;
+                empate = true;
+            }
+            else {
+                turno++;
+                mudaJogador();
+            }
         }
 
         public void validarPosicaoDeOrigem(Posicao pos) {
+            tab.validarPosicao(pos);
             if (tab.peca(pos) == null) {
                 throw new TabuleiroException("Não existe peça na posição de origem escolhida!");
             }
@@ -172,8 +179,21 @@ namespace xadrez {
         }
 
         public void validarPosicaoDeDestino(Posicao origem, Posicao destino) {
-            if (!tab.peca(origem).movimentoPossivel(destino)) {
+            tab.validarPosicao(destino);
+            Peca p = tab.peca(origem);
+            if (!p.movimentoPossivel(destino)) {
                 throw new TabuleiroException("Posição de destino inválida!");
+            }
+
+            // CORREÇÃO: no roque, o rei não pode passar por uma casa atacada.
+            if (p is Rei && Math.Abs(destino.coluna - origem.coluna) == 2) {
+                Posicao passagem = new Posicao(origem.linha, (origem.coluna + destino.coluna) / 2);
+                Peca capturada = executaMovimento(origem, passagem);
+                bool atacada = estaEmXeque(p.cor);
+                desfazMovimento(origem, passagem, capturada);
+                if (atacada) {
+                    throw new TabuleiroException("Roque inválido: o rei não pode passar por uma casa atacada!");
+                }
             }
         }
 
@@ -239,14 +259,15 @@ namespace xadrez {
             return false;
         }
 
-        public bool testeXequemate(Cor cor) {
-            if (!estaEmXeque(cor)) {
-                return false;
-            }
+        /// <summary>
+        /// Verifica se o jogador da cor informada possui ao menos uma jogada que não
+        /// deixa o próprio rei em xeque.
+        /// </summary>
+        public bool temMovimentoLegal(Cor cor) {
             foreach (Peca x in pecasEmJogo(cor)) {
                 bool[,] mat = x.movimentosPossiveis();
-                for (int i=0; i<tab.linhas; i++) {
-                    for (int j=0; j<tab.colunas; j++) {
+                for (int i = 0; i < tab.linhas; i++) {
+                    for (int j = 0; j < tab.colunas; j++) {
                         if (mat[i, j]) {
                             Posicao origem = x.posicao;
                             Posicao destino = new Posicao(i, j);
@@ -254,13 +275,17 @@ namespace xadrez {
                             bool testeXeque = estaEmXeque(cor);
                             desfazMovimento(origem, destino, pecaCapturada);
                             if (!testeXeque) {
-                                return false;
+                                return true;
                             }
                         }
                     }
                 }
             }
-            return true;
+            return false;
+        }
+
+        public bool testeXequemate(Cor cor) {
+            return estaEmXeque(cor) && !temMovimentoLegal(cor);
         }
 
         public void colocarNovaPeca(char coluna, int linha, Peca peca) {
